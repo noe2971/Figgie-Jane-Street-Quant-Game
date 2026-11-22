@@ -1,1 +1,1 @@
-print('Replace this with your code')
+print('Hello World!')
