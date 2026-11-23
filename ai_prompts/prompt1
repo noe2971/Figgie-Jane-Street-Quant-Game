@@ -5,21 +5,34 @@ You can store them in a text file, an xlsx file, or whatever you want.
 Here is an example:
 
 ###############################################
-Prompt to Claude Sonnet 5 (Medium):
+Prompt to GPT 5.6 Sol (Medium):
 
-Why is it so fun to watch pandas sliding down snow-covered hills?
+I'm making a card trading game in Python with CMU Graphics, using MVC,
+all in main.py. It's inspired by Jane Street's Figgie.
+
+Please write only a skeleton: class and function headers with "pass" and a
+one-line TODO comment for each. Don't write the logic. I need:
+
+title, game and results screens. 2. making the deck, dealing, and a Player class, 3. an order book (one bid and ask per suit) and buy/sell/trade functions, 4. a Bot class that counts cards, guesses the goal suit and decides trades, 5. a round timer and end-of-round payout, 6. drawing functions for each screen, my hand, and buy/sell buttons
+Use only random and CMU Graphics, in 15-112 style.
 
 Response:
 
-A few things make it so delightful:
+3 tool calls
+Read File
 
-**They're built like it's on purpose.** Pandas have round, low-slung bodies and short legs with limited traction on snow, so what starts as a walk often turns into an accidental slide. It looks clumsy and intentional at the same time, like they're both surprised by it and totally fine with it.
+main.py
+Write File
 
-**The mismatch between size and grace.** They're big, heavy animals, but sliding makes them look weightless for a second. That contradiction is inherently funny and charming, similar to why videos of large dogs bounding through snow are so satisfying.
+main.py
 
-**They seem to genuinely enjoy it.** Captive pandas are known for playing in snow, rolling, tumbling, and sliding down slopes repeatedly, which reads to us as pure joy. Since pandas' faces are naturally "expressive" looking (those dark eye patches make them seem alert or delighted), it's easy to project happiness onto them, even if we're partly anthropomorphizing.
 
-**It subverts their usual image.** Pandas are typically seen as slow, sleepy, and lazy, mostly munching bamboo. Watching one lose control and slide down a hill breaks that expectation in a way that feels like catching a serious person cracking up laughing.
+Check skeleton for Python syntax errors
+/Users/noelchandy/Desktop/nchandy-15-112-f26-term-project
+python3 -m py_compile main.py
+Output:
 
-Want me to pull up a few videos or images of pandas sliding in snow?
+
+Exit Code: 0
+Created main.py with the requested MVC-style skeleton. It includes only imports, class/function headers, one-line TODO comments, and pass statements. Python syntax validation passed.
 ###############################################
