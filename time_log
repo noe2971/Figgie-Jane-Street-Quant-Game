@@ -6,7 +6,12 @@ Total Time: 75 minutes
 Date: 22-Nov
 Start Time: 7:00pm
 End Time: 8:55am
-Duration; 115 minutes
+Duration: 115 minutes
 Description: Initial Ideation process, made first AI prompt to build basic structure of app, wrote a couple of the more simpler setup functions for the main game like building a deck and initializing the players and bots.
 ###############################################
+Date: 24-Nov
+Start Time: 4:00pm
+End Time: 5:50pm
+Duration; 110 minutes
+Description: Started implementing OrderBook to store the best bid and ask for each card, wrote the buyCard, sellCard and executeTrade functions. Built the basic trade log.
 

@@ -40,31 +40,50 @@ def sameColorSuit(suit):
 
 # TODO: Store one current bid and one current ask for each suit.
 class OrderBook:
-    pass
-
-    # TODO: Initialize empty bids and asks for every suit.
     def __init__(self, suits):
-        pass
+        self.bids = dict()
+        self.asks = dict()
+        for suit in suits:
+            self.bids[suit] = None
+            self.asks[suit] = None
 
     # TODO: Record one player's bid for a suit.
     def placeBid(self, player, suit, price):
-        pass
+        ask = self.asks[suit]
+        if ask != None and ask[1] == player and price >= ask[0]:
+            return False
+        bid = self.bids[suit]
+        if bid == None or price > bid[0]:
+            self.bids[suit] = (price, player)
+            return True
+        return False
 
     # TODO: Record one player's ask for a suit.
     def placeAsk(self, player, suit, price):
-        pass
+        if suit not in player.hand:
+            return False
+        bid = self.bids[suit]
+        if bid != None and bid[1] == player and price <= bid[0]:
+            return False
+        ask = self.asks[suit]
+        if ask == None or price < ask[0]:
+            self.asks[suit] = (price, player)
+            return True
+        return False
 
     # TODO: Remove the current bid for a suit.
     def clearBid(self, suit):
-        pass
+        self.bids[suit] = None
 
     # TODO: Remove the current ask for a suit.
     def clearAsk(self, suit):
-        pass
+        self.asks[suit] = None
 
     # TODO: Return whether a bid and ask can produce a trade.
     def canTrade(self, suit):
-        pass
+        bid = self.bids[suit]
+        ask = self.asks[suit]
+        return bid != None and ask != None and bid[0] >= ask[0]
 
 
 # TODO: Represent a computer player that evaluates cards and possible trades.
@@ -97,6 +116,8 @@ def startRound(app):
     dealCards(deck, app.players)
     app.pot = ANTE * len(app.players)
     app.timeLeft = ROUND_SECONDS
+    app.orderBook = OrderBook(SUITS)
+    app.tradeLog = []
 
 
 # TODO: Create and return the complete shuffled deck.
@@ -127,17 +148,47 @@ def dealCards(deck, players):
 
 # TODO: Submit a bid to buy one card of the selected suit.
 def buyCard(app, player, suit, price):
-    pass
+    if player.coins < price:
+        return False
+    ask = app.orderBook.asks[suit]
+    if ask != None and suit not in ask[1].hand:
+        app.orderBook.clearAsk(suit)
+        ask = None
+    if ask != None and price >= ask[0]:
+        askPrice, seller = ask
+        if seller == player:
+            return False
+        executeTrade(app, player, seller, suit, askPrice)
+        return True
+    return app.orderBook.placeBid(player, suit, price)
+
 
 
 # TODO: Submit an ask to sell one card of the selected suit.
 def sellCard(app, player, suit, price):
-    pass
-
+    if suit not in player.hand:
+        return False
+    bid = app.orderBook.bids[suit]
+    if bid != None and bid[1].coins < bid[0]:
+        app.orderBook.clearBid(suit)
+        bid = None
+    if bid != None and price <= bid[0]:
+        bidPrice, buyer = bid
+        if buyer == player:
+            return False
+        executeTrade(app, buyer, player, suit, bidPrice)
+        return True
+    return app.orderBook.placeAsk(player, suit, price)
 
 # TODO: Transfer a card and coins between matched players.
 def executeTrade(app, buyer, seller, suit, price):
-    pass
+    seller.removeCard(suit)
+    buyer.addCard(suit)
+    buyer.coins -= price
+    seller.coins += price
+    app.orderBook.clearBid(suit)
+    app.orderBook.clearAsk(suit)
+    app.tradeLog.append((buyer, seller, suit, price))
 
 
 # TODO: Update the countdown using the elapsed timer interval.
@@ -213,7 +264,6 @@ def results_redrawAll(app):
 # TODO: Handle replay or return-to-title clicks.
 def results_onMousePress(app, mouseX, mouseY):
     pass
-
 
 # TODO: Start the CMU Graphics app with the title screen active.
 def main():
