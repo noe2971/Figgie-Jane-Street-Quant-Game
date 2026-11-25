@@ -14,4 +14,10 @@ Start Time: 4:00pm
 End Time: 5:50pm
 Duration; 110 minutes
 Description: Started implementing OrderBook to store the best bid and ask for each card, wrote the buyCard, sellCard and executeTrade functions. Built the basic trade log.
+###############################################
+Date: 25-Nov
+Start Time: 11:15pm
+End Time: 1:45pm
+Duration; 150 minutes
+Description: Used AI prompts 2 and 3 to generate the title, game and results screens, cards, table and Buy/Sell buttons. Wrote the controller including onappstart, round timer, endround, and title and results navigation. Wrote mouse and keyboard controls for selecting a suit, buying or selling at the current price and typing a price. Added tryTrade with clear instruction and error messages; spent time debugging two errors in the code  - including identifying an import clash where cmu graphics overwrote random
 

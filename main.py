@@ -1,6 +1,7 @@
 # AI-generated skeleton for a CMU Graphics card trading game.
-import random
 from cmu_graphics import *
+import random
+
 
 SUITS = ['Spades', 'Clubs', 'Hearts', 'Diamonds']
 SUIT_COLORS = {'Spades': 'black', 'Clubs': 'black',
@@ -106,7 +107,8 @@ class Bot(Player):
 
 # TODO: Initialize the app's shared MVC model and starting screen.
 def onAppStart(app):
-    pass
+    app.stepsPerSecond = 1
+    startRound(app)
 
 
 # TODO: Reset all model values needed for a new round.
@@ -118,7 +120,11 @@ def startRound(app):
     app.timeLeft = ROUND_SECONDS
     app.orderBook = OrderBook(SUITS)
     app.tradeLog = []
-
+    app.selectedSuit = None
+    app.priceText = ''
+    app.message = ''
+    app.roundResults = []
+    app.gameOver = False
 
 # TODO: Create and return the complete shuffled deck.
 def makeDeck():
@@ -193,12 +199,16 @@ def executeTrade(app, buyer, seller, suit, price):
 
 # TODO: Update the countdown using the elapsed timer interval.
 def updateRoundTimer(app):
-    pass
+    app.timeLeft -= 1
+    if app.timeLeft <= 0:
+        app.timeLeft = 0
+        endRound(app)
 
 
 # TODO: End the round when the timer reaches zero.
 def endRound(app):
-    pass
+    payOutRound(app)
+    setActiveScreen('results')
 
 
 # TODO: Calculate and award the goal-suit payout to players.
@@ -206,65 +216,403 @@ def payOutRound(app):
     pass
 
 
-# TODO: Draw the title screen and its start control.
+def getStartButtonBounds(app):
+    buttonWidth = 220
+    buttonHeight = 64
+    left = (app.width - buttonWidth) / 2
+    top = app.height - 120
+    return left, top, buttonWidth, buttonHeight
+
+
+def isStartButton(app, x, y):
+    left, top, width, height = getStartButtonBounds(app)
+    return (left <= x <= left + width and
+            top <= y <= top + height)
+
+
 def title_redrawAll(app):
-    pass
+    drawRect(0, 0, app.width, app.height, fill='darkGreen')
+    drawLabel('Goal Suit', app.width / 2, 105,
+              size=54, bold=True, fill='white')
+    drawLabel('Trade cards to collect the hidden goal suit.',
+              app.width / 2, 215, size=22, fill='white')
+    drawLabel('Each suit has 8, 10, 10, or 12 cards.',
+              app.width / 2, 255, size=20, fill='white')
+    drawLabel('Bid, ask, and trade before time runs out.',
+              app.width / 2, 295, size=20, fill='white')
+    drawLabel('Goal-suit cards split the pot at the end of the round.',
+              app.width / 2, 335, size=20, fill='white')
+
+    left, top, width, height = getStartButtonBounds(app)
+    drawRect(left, top, width, height, fill='gold', border='white',
+             borderWidth=3)
+    drawLabel('Start', left + width / 2, top + height / 2,
+              size=28, bold=True, fill='black')
 
 
 # TODO: Handle clicks on the title screen.
 def title_onMousePress(app, mouseX, mouseY):
-    pass
+    if isStartButton(app, mouseX, mouseY):
+        startRound(app)
+        setActiveScreen('game')
 
+def title_onKeyPress(app, key):
+    if key == 'enter':
+        startRound(app)
+        setActiveScreen('game')
 
-# TODO: Draw the game table, market, timer, and player information.
 def game_redrawAll(app):
-    pass
+    drawRect(0, 0, app.width, app.height, fill='darkGreen')
+    drawLabel(f'Time: {app.timeLeft}', 90, 28,
+              size=22, bold=True, fill='white')
+    drawLabel(f'Pot: {app.pot}', app.width - 90, 28,
+              size=22, bold=True, fill='gold')
+
+    drawOpponents(app)
+    drawOrderBook(app)
+    drawHand(app)
+    drawBuySellButtons(app)
+    drawPriceEntry(app)
+    drawMessage(app)
 
 
 # TODO: Advance the timer and let bots consider trades.
 def game_onStep(app):
-    pass
+    updateRoundTimer(app)
 
 
-# TODO: Handle game-screen selections and button clicks.
+def tryTrade(app, action, suit, price):
+    player = app.players[0]
+    if action == 'buy' and player.coins < price:
+        app.message = "You can't afford that"
+        return
+    if action == 'sell' and suit not in player.hand:
+        app.message = f"You don't have any {suit}"
+        return
+    tradesBefore = len(app.tradeLog)
+    if action == 'buy':
+        success = buyCard(app, player, suit, price)
+    else:
+        success = sellCard(app, player, suit, price)
+    if not success:
+        if action == 'buy':
+            own = app.orderBook.asks[suit]
+        else:
+            own = app.orderBook.bids[suit]
+        if own != None and own[1] == player:
+            app.message = 'Order not placed: it would trade with your own order'
+        else:
+            app.message = 'Order not placed: a better order already exists'
+    elif len(app.tradeLog) > tradesBefore:
+        tradePrice = app.tradeLog[-1][3]
+        verb = 'Bought' if action == 'buy' else 'Sold'
+        app.message = f'{verb} {suit} for {tradePrice}'
+    else:
+        kind = 'Bid' if action == 'buy' else 'Ask'
+        app.message = f'{kind} placed: {suit} at {price}'
+
 def game_onMousePress(app, mouseX, mouseY):
-    pass
-
+    suit = getCardAt(app, mouseX, mouseY)
+    if suit != None:
+        app.selectedSuit = suit
+        app.message = f'Selected {suit}'
+        return
+    button = getButtonAt(app, mouseX, mouseY)
+    if button == None:
+        return
+    action, suit = button
+    if action == 'buy':
+        ask = app.orderBook.asks[suit]
+        if ask == None:
+            app.message = 'No one is selling'
+        elif ask[1] == app.players[0]:
+            app.message = "That's your own ask"
+        else:
+            tryTrade(app, 'buy', suit, ask[0])
+    else:
+        bid = app.orderBook.bids[suit]
+        if bid == None:
+            app.message = 'No one is buying'
+        elif bid[1] == app.players[0]:
+            app.message = "That's your own bid"
+        else:
+            tryTrade(app, 'sell', suit, bid[0])
 
 # TODO: Handle keyboard input for prices or game controls.
 def game_onKeyPress(app, key):
-    pass
+    if key.isdigit():
+        if len(app.priceText) < 3:
+            app.priceText += key
+    elif key == 'backspace':
+        app.priceText = app.priceText[:-1]
+    elif key == 'b' or key == 'a':
+        if app.selectedSuit == None:
+            app.message = 'Click a card to pick a suit first'
+        elif app.priceText == '':
+            app.message = 'Type a price first'
+        elif int(app.priceText) == 0:
+            app.message = 'Price must be at least 1'
+            app.priceText = ''
+        else:
+            price = int(app.priceText)
+            app.priceText = ''
+            action = 'buy' if key == 'b' else 'sell'
+            tryTrade(app, action, app.selectedSuit, price)
+    elif key == 'e':
+        endRound(app)
 
 
-# TODO: Draw the human player's cards.
-def drawHand(app, player):
-    pass
+def getSuitSymbol(suit):
+    symbols = {'Spades': '♠', 'Clubs': '♣',
+               'Hearts': '♥', 'Diamonds': '♦'}
+    return symbols[suit]
 
 
-# TODO: Draw the buy buttons for every suit.
-def drawBuyButtons(app):
-    pass
+def getHandCardBounds(app, index):
+    cardWidth = 115
+    cardHeight = 145
+    gap = 20
+    handWidth = len(SUITS) * cardWidth + (len(SUITS) - 1) * gap
+    left = (app.width - handWidth) / 2 + index * (cardWidth + gap)
+    top = app.height - cardHeight - 45
+    return left, top, cardWidth, cardHeight
 
 
-# TODO: Draw the sell buttons for every suit.
-def drawSellButtons(app):
-    pass
+def drawCard(left, top, width, height, suit, count, isSelected):
+    borderColor = 'gold' if isSelected else 'dimGray'
+    borderWidth = 5 if isSelected else 2
+    symbol = getSuitSymbol(suit)
+    color = SUIT_COLORS[suit]
+
+    drawRect(left, top, width, height, fill='white',
+             border=borderColor, borderWidth=borderWidth)
+    drawLabel(count, left + 17, top + 18,
+              size=18, bold=True, fill=color)
+    drawLabel(symbol, left + width / 2, top + height / 2,
+              size=52, fill=color)
+    drawLabel(count, left + width - 17, top + height - 18,
+              size=18, bold=True, fill=color)
 
 
-# TODO: Draw the current bid and ask for each suit.
+def drawHand(app):
+    player = app.players[0]
+    counts = player.countCardsBySuit()
+
+    drawLabel('Your Hand', app.width / 2, app.height - 212,
+              size=22, bold=True, fill='white')
+    for index in range(len(SUITS)):
+        suit = SUITS[index]
+        left, top, width, height = getHandCardBounds(app, index)
+        drawCard(left, top, width, height, suit, counts[suit],
+                 suit == app.selectedSuit)
+    drawLabel(f'Coins: {player.coins}', app.width / 2, app.height - 18,
+              size=20, bold=True, fill='gold')
+
+
+def getCardAt(app, x, y):
+    for index in range(len(SUITS)):
+        left, top, width, height = getHandCardBounds(app, index)
+        if left <= x <= left + width and top <= y <= top + height:
+            return SUITS[index]
+    return None
+
+
+def getOpponentBounds(app, index, count):
+    gap = 15
+    leftMargin = 40
+    totalWidth = app.width - 2 * leftMargin
+    boxWidth = (totalWidth - gap * (count - 1)) / count
+    left = leftMargin + index * (boxWidth + gap)
+    return left, 60, boxWidth, 68
+
+
+def drawOpponents(app):
+    opponents = app.players[1:]
+    for index in range(len(opponents)):
+        opponent = opponents[index]
+        left, top, width, height = getOpponentBounds(
+            app, index, len(opponents))
+        drawRect(left, top, width, height, fill='seagreen',
+                 border='white', borderWidth=2)
+        drawLabel(opponent.name, left + width / 2, top + 22,
+                  size=18, bold=True, fill='white')
+        drawLabel(f'Coins: {opponent.coins}',
+                  left + width / 2, top + 48,
+                  size=16, fill='gold')
+
+
+def getOrderBookBounds(app):
+    return 50, 155, 500, 36, 40
+
+
+def getOrderText(order):
+    if order is None:
+        return '—'
+    price, player = order
+    return f'{price} ({player.name})'
+
+
 def drawOrderBook(app):
-    pass
+    left, top, width, headerHeight, rowHeight = getOrderBookBounds(app)
+    tableHeight = headerHeight + len(SUITS) * rowHeight
+    suitX = left + 90
+    bidX = left + 270
+    askX = left + 430
+
+    drawRect(left, top, width, tableHeight, fill='white',
+             border='gold', borderWidth=3)
+    drawRect(left, top, width, headerHeight, fill='gold')
+    drawLabel('Suit', suitX, top + headerHeight / 2,
+              size=17, bold=True)
+    drawLabel('Best Bid', bidX, top + headerHeight / 2,
+              size=17, bold=True)
+    drawLabel('Best Ask', askX, top + headerHeight / 2,
+              size=17, bold=True)
+
+    for index in range(len(SUITS)):
+        suit = SUITS[index]
+        rowTop = top + headerHeight + index * rowHeight
+        if index % 2 == 1:
+            drawRect(left, rowTop, width, rowHeight, fill='gainsboro')
+        drawLine(left, rowTop, left + width, rowTop, fill='gray')
+        drawLabel(f'{getSuitSymbol(suit)} {suit}', suitX,
+                  rowTop + rowHeight / 2, size=17,
+                  fill=SUIT_COLORS[suit])
+        drawLabel(getOrderText(app.orderBook.bids[suit]), bidX,
+                  rowTop + rowHeight / 2, size=15)
+        drawLabel(getOrderText(app.orderBook.asks[suit]), askX,
+                  rowTop + rowHeight / 2, size=15)
 
 
-# TODO: Draw final scores, payouts, and replay controls.
+def getTradeButtonBounds(app, index, action):
+    buttonWidth = 82
+    buttonHeight = 34
+    gap = 10
+    buyLeft = app.width - 280
+    left = buyLeft if action == 'buy' else buyLeft + buttonWidth + gap
+    top = 180 + index * 43
+    return left, top, buttonWidth, buttonHeight
+
+
+def drawBuySellButtons(app):
+    for index in range(len(SUITS)):
+        suit = SUITS[index]
+        buyLeft, top, width, height = getTradeButtonBounds(
+            app, index, 'buy')
+        sellLeft, _, _, _ = getTradeButtonBounds(app, index, 'sell')
+        symbolX = buyLeft - 28
+
+        drawLabel(getSuitSymbol(suit), symbolX, top + height / 2,
+                  size=25, fill=SUIT_COLORS[suit])
+        drawRect(buyLeft, top, width, height, fill='lightGreen',
+                 border='white')
+        drawLabel('Buy', buyLeft + width / 2, top + height / 2,
+                  size=16, bold=True)
+        drawRect(sellLeft, top, width, height, fill='lightCoral',
+                 border='white')
+        drawLabel('Sell', sellLeft + width / 2, top + height / 2,
+                  size=16, bold=True)
+
+
+def getButtonAt(app, x, y):
+    for index in range(len(SUITS)):
+        suit = SUITS[index]
+        for action in ('buy', 'sell'):
+            left, top, width, height = getTradeButtonBounds(
+                app, index, action)
+            if left <= x <= left + width and top <= y <= top + height:
+                return action, suit
+    return None
+
+
+def drawPriceEntry(app):
+    left = 50
+    top = 365
+    width = 390
+    height = 48
+    selectedSuit = app.selectedSuit if app.selectedSuit is not None else 'None'
+    price = app.priceText if app.priceText != '' else '_'
+
+    drawRect(left, top, width, height, fill='white',
+             border='gold', borderWidth=2)
+    drawLabel(f'Selected: {selectedSuit}    Price: {price}',
+              left + width / 2, top + 15,
+              size=16, bold=True)
+    drawLabel('Press B to bid or A to ask',
+              left + width / 2, top + 35,
+              size=14, fill='dimGray')
+
+
+def drawMessage(app):
+    left = 465
+    top = 365
+    width = app.width - left - 40
+    height = 48
+    drawRect(left, top, width, height, fill='seagreen',
+             border='white', borderWidth=2)
+    drawLabel(app.message, left + width / 2, top + height / 2,
+              size=16, fill='white')
+
+
+def getResultsTableBounds(app):
+    width = 620
+    rowHeight = 48
+    left = (app.width - width) / 2
+    top = 230
+    return left, top, width, rowHeight
+
+
 def results_redrawAll(app):
-    pass
+    drawRect(0, 0, app.width, app.height, fill='darkGreen')
+
+    heading = 'Game over' if app.gameOver else 'Round Results'
+    drawLabel(heading, app.width / 2, 65,
+              size=42, bold=True, fill='white')
+
+    symbol = getSuitSymbol(app.goalSuit)
+    color = SUIT_COLORS[app.goalSuit]
+    drawLabel('Goal Suit:', app.width / 2 - 60, 145,
+              size=26, bold=True, fill='white')
+    drawLabel(f'{symbol} {app.goalSuit}', app.width / 2 + 85, 145,
+              size=30, bold=True, fill=color)
+
+    if app.roundResults:
+        left, top, width, rowHeight = getResultsTableBounds(app)
+        columnCenters = (left + 120, left + 340, left + 520)
+        tableHeight = rowHeight * (len(app.roundResults) + 1)
+
+        drawRect(left, top, width, tableHeight, fill='white',
+                 border='gold', borderWidth=3)
+        drawRect(left, top, width, rowHeight, fill='gold')
+        drawLabel('Player', columnCenters[0], top + rowHeight / 2,
+                  size=19, bold=True)
+        drawLabel('Goal Cards', columnCenters[1], top + rowHeight / 2,
+                  size=19, bold=True)
+        drawLabel('Payout', columnCenters[2], top + rowHeight / 2,
+                  size=19, bold=True)
+
+        for index in range(len(app.roundResults)):
+            player, goalCards, payout = app.roundResults[index]
+            rowTop = top + rowHeight * (index + 1)
+            if index % 2 == 1:
+                drawRect(left, rowTop, width, rowHeight, fill='gainsboro')
+            drawLine(left, rowTop, left + width, rowTop, fill='gray')
+            drawLabel(player.name, columnCenters[0], rowTop + rowHeight / 2,
+                      size=18)
+            drawLabel(goalCards, columnCenters[1], rowTop + rowHeight / 2,
+                      size=18)
+            drawLabel(payout, columnCenters[2], rowTop + rowHeight / 2,
+                      size=18)
+    else:
+        drawLabel('No round results yet.', app.width / 2, 280,
+                  size=22, fill='white')
 
 
 # TODO: Handle replay or return-to-title clicks.
 def results_onMousePress(app, mouseX, mouseY):
-    pass
+    setActiveScreen('title')
 
 # TODO: Start the CMU Graphics app with the title screen active.
 def main():
-    pass
+    runAppWithScreens(initialScreen='title', width=900, height=650)
+main()
