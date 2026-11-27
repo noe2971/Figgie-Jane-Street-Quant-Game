@@ -89,20 +89,80 @@ class OrderBook:
 
 # TODO: Represent a computer player that evaluates cards and possible trades.
 class Bot(Player):
-    def __init__(self, name):
+    def __init__(self, name, actionDelay=4, confidenceNeeded=0.3, randomness=0.1):
         super().__init__(name)
+        self.actionDelay = actionDelay
+        self.confidenceNeeded = confidenceNeeded
+        self.randomness = randomness
+        self.stepsUntilAction = actionDelay
+        self.seenCounts = dict()
+        for suit in SUITS:
+            self.seenCounts[suit] = 0
 
     # TODO: Update the bot's count of seen cards by suit.
-    def countSeenCards(self, visibleCards):
-        pass
+    def countSeenCards(self, app):
+        self.seenCounts = self.countCardsBySuit()
+        for buyer, seller, suit, price in app.tradeLog:
+            if buyer != self:
+                self.seenCounts[sameColorSuit(suit)] += 0.5
 
     # TODO: Guess the goal suit from the bot's available information.
     def guessGoalSuit(self):
-        pass
+        counts = sorted([(self.seenCounts[suit], suit) for suit in SUITS],
+                        reverse=True)
+        top, twelveSuit = counts[0]
+        second = counts[1][0]
+        if len(self.hand) == 0:
+            confidence = 0
+        else:
+            confidence = (top - second) / len(self.hand)
+        return sameColorSuit(twelveSuit), confidence
 
     # TODO: Choose whether to bid, ask, trade, or wait.
-    def decideTrade(self, orderBook):
-        pass
+    def decideTrade(self, app):
+        self.stepsUntilAction -= 1
+        if self.stepsUntilAction > 0:
+            return
+        self.stepsUntilAction = self.actionDelay
+        self.countSeenCards(app)
+        goalSuit, confidence = self.guessGoalSuit()
+        if random.random() < self.randomness:
+            suit = random.choice(SUITS)
+            if random.random() < 0.5:
+                self.tryBuy(app, suit, random.randint(3, 25))
+            else:
+                self.trySell(app, suit, random.randint(3, 25))
+        elif confidence >= self.confidenceNeeded:
+            maxPrice = int(10 + 20 * confidence)
+            self.tryBuy(app, goalSuit, maxPrice)
+            worthless = [suit for suit in SUITS
+                         if suit != goalSuit and suit in self.hand]
+            if worthless != []:
+                self.trySell(app, random.choice(worthless),
+                             random.randint(2, 6))
+    def tryBuy(self, app, suit, maxPrice):
+        ask = app.orderBook.asks[suit]
+        if ask != None and ask[1] != self and ask[0] <= maxPrice:
+            buyCard(app, self, suit, ask[0])
+            return
+        bid = app.orderBook.bids[suit]
+        if bid != None and bid[1] == self:
+            return
+        price = 5 if bid == None else bid[0] + 1
+        if price <= maxPrice:
+            buyCard(app, self, suit, price)
+
+    def trySell(self, app, suit, minPrice):
+        if suit not in self.hand:
+            return
+        bid = app.orderBook.bids[suit]
+        if bid != None and bid[1] != self and bid[0] >= minPrice:
+            sellCard(app, self, suit, bid[0])
+            return
+        ask = app.orderBook.asks[suit]
+        if ask != None and ask[1] == self:
+            return
+        sellCard(app, self, suit, minPrice)
 
 
 # TODO: Initialize the app's shared MVC model and starting screen.
@@ -113,7 +173,10 @@ def onAppStart(app):
 
 # TODO: Reset all model values needed for a new round.
 def startRound(app):
-    app.players = [Player('You'), Bot('Bot A'), Bot('Bot B'), Bot('Bot C')]
+    app.players = [Player('You'),
+               Bot('Gambler', 2, 0.0, 0.8),
+               Bot('Counter', 4, 0.1, 0.1),
+               Bot('Cautious', 7, 0.2, 0.0)]
     deck, app.goalSuit = makeDeck()
     dealCards(deck, app.players)
     app.pot = ANTE * len(app.players)
@@ -279,6 +342,10 @@ def game_redrawAll(app):
 # TODO: Advance the timer and let bots consider trades.
 def game_onStep(app):
     updateRoundTimer(app)
+    if app.timeLeft <= 0:
+        return
+    for bot in app.players[1:]:
+        bot.decideTrade(app)
 
 
 def tryTrade(app, action, suit, price):
@@ -428,17 +495,30 @@ def getOpponentBounds(app, index, count):
 
 def drawOpponents(app):
     opponents = app.players[1:]
+    speedLabels = {2: 'Fast', 4: 'Normal', 7: 'Cautious'}
     for index in range(len(opponents)):
         opponent = opponents[index]
         left, top, width, height = getOpponentBounds(
             app, index, len(opponents))
+        height = 88
+        statusColor = ('green' if opponent.stepsUntilAction <= 1
+                       else 'lightGray')
+        speedLabel = speedLabels.get(opponent.actionDelay, 'Normal')
+
         drawRect(left, top, width, height, fill='seagreen',
                  border='white', borderWidth=2)
-        drawLabel(opponent.name, left + width / 2, top + 22,
+        drawCircle(left + width - 16, top + 16, 7,
+                   fill=statusColor, border='white')
+        drawLabel(opponent.name, left + width / 2, top + 17,
                   size=18, bold=True, fill='white')
         drawLabel(f'Coins: {opponent.coins}',
-                  left + width / 2, top + 48,
-                  size=16, fill='gold')
+                  left + width / 2, top + 39,
+                  size=15, fill='gold')
+        drawLabel(f'Cards: {len(opponent.hand)}',
+                  left + width / 2, top + 59,
+                  size=15, fill='white')
+        drawLabel(speedLabel, left + width / 2, top + 78,
+                  size=14, fill='white')
 
 
 def getOrderBookBounds(app):

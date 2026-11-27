@@ -80,3 +80,26 @@ getButtonAt(app, x, y)
 drawPriceEntry(app)
 drawMessage(app)
 Shared bounds helpers keep the Buy and Sell button drawing aligned with click detection. None of these functions modify app. Syntax validation passed.
+###############################################
+Prompt to GPT 5.6 Sol (Medium):
+Write only drawOpponents(app) (never change app): a panel per bot in app.players[1:] with name, coins, card count (not the cards), a label from actionDelay (2 Fast, 4 Normal, 7 Cautious), and a dot that turns green when stepsUntilAction <= 1.
+Then, with no code, explain with a small numeric example how to estimate each suit's chance of being the goal suit from your own hand (40 cards: suits of 12, 10, 10 and 8, the goal suit is the same color as the 12 card suit).
+
+Response:
+Suppose your 10-card hand contains:
+
+4 Spades
+1 Club
+3 Hearts
+2 Diamonds
+Seeing many Spades suggests that Spades may be the 12-card suit. If Spades is the 12-card suit, Clubs is the goal suit because Clubs has the same color.
+
+For a more exact estimate, test each possible goal suit. Its same-color partner must be the 12-card suit. For each possibility, consider each remaining suit as the 8-card suit and the other two as 10-card suits. Compare how likely your hand counts are under those arrangements.
+
+Assuming each initial arrangement is equally likely, this example gives approximate goal probabilities:
+
+Clubs: 38.0%
+Diamonds: 27.5%
+Hearts: 20.0%
+Spades: 14.5%
+Clubs is the best guess because the unusually high Spade count is evidence that Spades has 12 cards, which makes Clubs the goal suit.
