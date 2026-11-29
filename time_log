@@ -26,6 +26,13 @@ Start Time: 12:40pm
 End Time: 3:10pm
 Duration; 150 minutes
 Description: Used AI prompt 4 for the bot panels and the goal suit probability explanation. Wrote countSeenCards, guessGoalSuit and decideTrade, and created three bots with different commands (Gambler, Counter, Cautious). Fixed a bug where bots outbid their own bids and tuned the confidence thresholds
+###############################################
+Date: 29-Nov
+Start Time: 5:40pm
+End Time: 6:50pm
+Duration; 70 minutes
+Description: Built the payout functionality at the end of each round, multiple round play function, edited code so that coins carry over each round, added game over function
+
 
 
 

@@ -15,7 +15,7 @@ class Player:
     def __init__(self, name):
         self.name = name
         self.hand = []
-        self.coins = STARTING_COINS - ANTE
+        self.coins = STARTING_COINS
 
     def addCard(self, card):
         self.hand.append(card)
@@ -168,15 +168,25 @@ class Bot(Player):
 # TODO: Initialize the app's shared MVC model and starting screen.
 def onAppStart(app):
     app.stepsPerSecond = 1
-    startRound(app)
+    startGame(app)
 
+
+def startGame(app):
+    app.players = [Player('You'),
+                   Bot('Gambler', 2, 0.0, 0.8),
+                   Bot('Counter', 4, 0.1, 0.1),
+                   Bot('Cautious', 7, 0.2, 0.0)]
+    app.roundNumber = 0
+    startRound(app)
 
 # TODO: Reset all model values needed for a new round.
 def startRound(app):
-    app.players = [Player('You'),
-               Bot('Gambler', 2, 0.0, 0.8),
-               Bot('Counter', 4, 0.1, 0.1),
-               Bot('Cautious', 7, 0.2, 0.0)]
+    app.roundNumber += 1
+    for player in app.players:
+        player.hand = []
+        player.coins -= ANTE
+        if isinstance(player, Bot):
+            player.stepsUntilAction = player.actionDelay
     deck, app.goalSuit = makeDeck()
     dealCards(deck, app.players)
     app.pot = ANTE * len(app.players)
@@ -271,12 +281,36 @@ def updateRoundTimer(app):
 # TODO: End the round when the timer reaches zero.
 def endRound(app):
     payOutRound(app)
+    for player in app.players:
+        if player.coins < ANTE:
+            app.gameOver = True
+    total = sum(player.coins for player in app.players) + app.pot
+    assert total == STARTING_COINS * len(app.players), total
     setActiveScreen('results')
 
 
 # TODO: Calculate and award the goal-suit payout to players.
 def payOutRound(app):
-    pass
+    app.roundResults = []
+    goalCounts = dict()
+    for player in app.players:
+        goalCounts[player] = player.countCardsBySuit()[app.goalSuit]
+    for player in app.players:
+        payout = 10 * goalCounts[player]
+        player.coins += payout
+        app.pot -= payout
+        app.roundResults.append([player, goalCounts[player], payout])
+    mostCards = max(goalCounts.values())
+    winners = [row for row in app.roundResults if row[1] == mostCards]
+    share = app.pot // len(winners)
+    leftover = app.pot % len(winners)
+    for row in winners:
+        row[0].coins += share
+        row[2] += share
+    winners[0][0].coins += leftover
+    winners[0][2] += leftover
+    app.pot = 0
+    app.roundResults = [tuple(row) for row in app.roundResults]
 
 
 def getStartButtonBounds(app):
@@ -316,12 +350,13 @@ def title_redrawAll(app):
 # TODO: Handle clicks on the title screen.
 def title_onMousePress(app, mouseX, mouseY):
     if isStartButton(app, mouseX, mouseY):
-        startRound(app)
+        startGame(app)
         setActiveScreen('game')
+
 
 def title_onKeyPress(app, key):
     if key == 'enter':
-        startRound(app)
+        startGame(app)
         setActiveScreen('game')
 
 def game_redrawAll(app):
@@ -330,13 +365,15 @@ def game_redrawAll(app):
               size=22, bold=True, fill='white')
     drawLabel(f'Pot: {app.pot}', app.width - 90, 28,
               size=22, bold=True, fill='gold')
-
+    drawLabel(f'Round {app.roundNumber}', app.width / 2, 28,
+              size=22, bold=True, fill='white')
     drawOpponents(app)
     drawOrderBook(app)
     drawHand(app)
     drawBuySellButtons(app)
     drawPriceEntry(app)
     drawMessage(app)
+    
 
 
 # TODO: Advance the timer and let bots consider trades.
@@ -655,6 +692,8 @@ def results_redrawAll(app):
               size=26, bold=True, fill='white')
     drawLabel(f'{symbol} {app.goalSuit}', app.width / 2 + 85, 145,
               size=30, bold=True, fill=color)
+    hint = 'Click to return to the title' if app.gameOver else 'Click for the next round'
+    drawLabel(hint, app.width / 2, app.height - 40, size=18, fill='white')
 
     if app.roundResults:
         left, top, width, rowHeight = getResultsTableBounds(app)
@@ -690,7 +729,11 @@ def results_redrawAll(app):
 
 # TODO: Handle replay or return-to-title clicks.
 def results_onMousePress(app, mouseX, mouseY):
-    setActiveScreen('title')
+    if app.gameOver:
+        setActiveScreen('title')
+    else:
+        startRound(app)
+        setActiveScreen('game')
 
 # TODO: Start the CMU Graphics app with the title screen active.
 def main():
