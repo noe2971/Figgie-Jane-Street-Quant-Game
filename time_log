@@ -32,6 +32,12 @@ Start Time: 5:40pm
 End Time: 6:50pm
 Duration; 70 minutes
 Description: Built the payout functionality at the end of each round, multiple round play function, edited code so that coins carry over each round, added game over function
+###############################################
+Date: 29-Nov
+Start Time: 8:30pm
+End Time: 10:35pm
+Duration; 125 minutes
+Description: Used AI prompt 5 to generate price chart, hint panel and Easy/Hard buttons, wrote probabality calculating functions to predict goal suit, added difficulty selection - adding aspect to game where Hard swaps Counter for Statistician, made sure hint updates after each trade.
 
 
 

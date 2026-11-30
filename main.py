@@ -1,6 +1,7 @@
 # AI-generated skeleton for a CMU Graphics card trading game.
 from cmu_graphics import *
 import random
+import math
 
 
 SUITS = ['Spades', 'Clubs', 'Hearts', 'Diamonds']
@@ -36,6 +37,36 @@ def sameColorSuit(suit):
     for other in SUITS:
         if other != suit and SUIT_COLORS[other] == SUIT_COLORS[suit]:
             return other
+
+def goalProbabilities(hand):
+    held = dict()
+    for suit in SUITS:
+        held[suit] = 0
+    for card in hand:
+        held[card] += 1
+    goalWeights = dict()
+    for suit in SUITS:
+        goalWeights[suit] = 0
+    total = 0
+    for twelveSuit in SUITS:
+        for eightSuit in SUITS:
+            if eightSuit == twelveSuit:
+                continue
+            weight = 1
+            for suit in SUITS:
+                if suit == twelveSuit:
+                    size = 12
+                elif suit == eightSuit:
+                    size = 8
+                else:
+                    size = 10
+                weight *= math.comb(size, held[suit])
+            goalWeights[sameColorSuit(twelveSuit)] += weight
+            total += weight
+    probs = dict()
+    for suit in SUITS:
+        probs[suit] = goalWeights[suit] / total if total > 0 else 0.25
+    return probs
 
 
 
@@ -164,19 +195,55 @@ class Bot(Player):
             return
         sellCard(app, self, suit, minPrice)
 
+class ProbabilityBot(Bot):
+    def guessGoalSuit(self):
+        probs = goalProbabilities(self.hand)
+        bestSuit = SUITS[0]
+        for suit in SUITS:
+            if probs[suit] > probs[bestSuit]:
+                bestSuit = suit
+        return bestSuit, probs[bestSuit]
+
+    def decideTrade(self, app):
+        self.stepsUntilAction -= 1
+        if self.stepsUntilAction > 0:
+            return
+        self.stepsUntilAction = self.actionDelay
+        if random.random() < self.randomness:
+            suit = random.choice(SUITS)
+            self.trySell(app, suit, random.randint(3, 15))
+            return
+        goalSuit, probability = self.guessGoalSuit()
+        maxPrice = int(probability * 10 + probability * 8)
+        if maxPrice >= 1:
+            self.tryBuy(app, goalSuit, maxPrice)
+        probs = goalProbabilities(self.hand)
+        for suit in SUITS:
+            if probs[suit] < 0.15 and suit in self.hand:
+                self.trySell(app, suit, random.randint(2, 5))
+                return
+
 
 # TODO: Initialize the app's shared MVC model and starting screen.
 def onAppStart(app):
     app.stepsPerSecond = 1
+    app.difficulty = 'easy'
+    app.showHint = False
+    app.hintProbs = dict()
     startGame(app)
 
 
 def startGame(app):
+    if app.difficulty == 'hard':
+        thirdBot = ProbabilityBot('Statistician', 3, 0.0, 0.05)
+    else:
+        thirdBot = Bot('Counter', 4, 0.1, 0.1)
     app.players = [Player('You'),
                    Bot('Gambler', 2, 0.0, 0.8),
-                   Bot('Counter', 4, 0.1, 0.1),
+                   thirdBot,
                    Bot('Cautious', 7, 0.2, 0.0)]
     app.roundNumber = 0
+    app.showHint = False
     startRound(app)
 
 # TODO: Reset all model values needed for a new round.
@@ -198,6 +265,7 @@ def startRound(app):
     app.message = ''
     app.roundResults = []
     app.gameOver = False
+    updateHint(app)
 
 # TODO: Create and return the complete shuffled deck.
 def makeDeck():
@@ -327,6 +395,40 @@ def isStartButton(app, x, y):
             top <= y <= top + height)
 
 
+def getDifficultyButtonBounds(app, difficulty):
+    buttonWidth = 150
+    buttonHeight = 52
+    gap = 30
+    totalWidth = 2 * buttonWidth + gap
+    easyLeft = (app.width - totalWidth) / 2
+    left = easyLeft if difficulty == 'easy' else easyLeft + buttonWidth + gap
+    top = app.height - 220
+    return left, top, buttonWidth, buttonHeight
+
+
+def drawDifficultyButtons(app):
+    for difficulty in ('easy', 'hard'):
+        left, top, width, height = getDifficultyButtonBounds(
+            app, difficulty)
+        isSelected = app.difficulty == difficulty
+        fillColor = 'gold' if isSelected else 'white'
+        borderColor = 'white' if isSelected else 'gray'
+        borderWidth = 4 if isSelected else 2
+        drawRect(left, top, width, height, fill=fillColor,
+                 border=borderColor, borderWidth=borderWidth)
+        drawLabel(difficulty.title(), left + width / 2,
+                  top + height / 2, size=21, bold=True)
+
+
+def getDifficultyAt(app, x, y):
+    for difficulty in ('easy', 'hard'):
+        left, top, width, height = getDifficultyButtonBounds(
+            app, difficulty)
+        if left <= x <= left + width and top <= y <= top + height:
+            return difficulty
+    return None
+
+
 def title_redrawAll(app):
     drawRect(0, 0, app.width, app.height, fill='darkGreen')
     drawLabel('Goal Suit', app.width / 2, 105,
@@ -340,6 +442,8 @@ def title_redrawAll(app):
     drawLabel('Goal-suit cards split the pot at the end of the round.',
               app.width / 2, 335, size=20, fill='white')
 
+    drawDifficultyButtons(app)
+
     left, top, width, height = getStartButtonBounds(app)
     drawRect(left, top, width, height, fill='gold', border='white',
              borderWidth=3)
@@ -349,13 +453,20 @@ def title_redrawAll(app):
 
 # TODO: Handle clicks on the title screen.
 def title_onMousePress(app, mouseX, mouseY):
-    if isStartButton(app, mouseX, mouseY):
+    difficulty = getDifficultyAt(app, mouseX, mouseY)
+    if difficulty != None:
+        app.difficulty = difficulty
+    elif isStartButton(app, mouseX, mouseY):
         startGame(app)
         setActiveScreen('game')
 
 
 def title_onKeyPress(app, key):
-    if key == 'enter':
+    if key == 'e':
+        app.difficulty = 'easy'
+    elif key == 'h':
+        app.difficulty = 'hard'
+    elif key == 'enter':
         startGame(app)
         setActiveScreen('game')
 
@@ -373,6 +484,7 @@ def game_redrawAll(app):
     drawBuySellButtons(app)
     drawPriceEntry(app)
     drawMessage(app)
+    drawHint(app, 5, 440)
     
 
 
@@ -383,7 +495,11 @@ def game_onStep(app):
         return
     for bot in app.players[1:]:
         bot.decideTrade(app)
+    updateHint(app)
 
+def updateHint(app):
+    if app.showHint:
+        app.hintProbs = goalProbabilities(app.players[0].hand)
 
 def tryTrade(app, action, suit, price):
     player = app.players[0]
@@ -414,6 +530,7 @@ def tryTrade(app, action, suit, price):
     else:
         kind = 'Bid' if action == 'buy' else 'Ask'
         app.message = f'{kind} placed: {suit} at {price}'
+    updateHint(app)
 
 def game_onMousePress(app, mouseX, mouseY):
     suit = getCardAt(app, mouseX, mouseY)
@@ -462,6 +579,12 @@ def game_onKeyPress(app, key):
             app.priceText = ''
             action = 'buy' if key == 'b' else 'sell'
             tryTrade(app, action, app.selectedSuit, price)
+    elif key == 'h':
+        if app.difficulty == 'hard':
+            app.message = 'Hints are off on Hard'
+        else:
+            app.showHint = not app.showHint
+            updateHint(app)
     elif key == 'e':
         endRound(app)
 
@@ -655,7 +778,7 @@ def drawPriceEntry(app):
     drawLabel(f'Selected: {selectedSuit}    Price: {price}',
               left + width / 2, top + 15,
               size=16, bold=True)
-    drawLabel('Press B to bid or A to ask',
+    drawLabel('B = bid, A = ask, H = hint (Easy)',
               left + width / 2, top + 35,
               size=14, fill='dimGray')
 
@@ -671,11 +794,94 @@ def drawMessage(app):
               size=16, fill='white')
 
 
+def drawPriceChart(app, left, top, width, height):
+    drawRect(left, top, width, height, fill='white',
+             border='gold', borderWidth=2)
+    drawLabel('Trade Prices', left + width / 2, top + 15,
+              size=16, bold=True)
+
+    legendY = top + 35
+    legendSpacing = width / len(SUITS)
+    for index in range(len(SUITS)):
+        suit = SUITS[index]
+        legendX = left + legendSpacing * (index + 0.5)
+        drawLabel(getSuitSymbol(suit), legendX - 22, legendY,
+                  size=15, fill=SUIT_COLORS[suit])
+        drawLabel(suit, legendX + 10, legendY, size=11)
+
+    plotLeft = left + 42
+    plotRight = left + width - 15
+    plotTop = top + 55
+    plotBottom = top + height - 28
+    drawLine(plotLeft, plotTop, plotLeft, plotBottom, fill='black')
+    drawLine(plotLeft, plotBottom, plotRight, plotBottom, fill='black')
+    drawLabel('0', plotLeft - 14, plotBottom, size=10)
+    drawLabel('Trades', (plotLeft + plotRight) / 2, top + height - 10,
+              size=10)
+
+    if len(app.tradeLog) == 0:
+        drawLabel('No trades yet', (plotLeft + plotRight) / 2,
+                  (plotTop + plotBottom) / 2, size=16, fill='dimGray')
+        return
+
+    maxPrice = max(trade[3] for trade in app.tradeLog)
+    maxPrice = max(1, maxPrice)
+    drawLabel(maxPrice, plotLeft - 18, plotTop, size=10)
+
+    pointsBySuit = {suit: [] for suit in SUITS}
+    tradeCount = len(app.tradeLog)
+    for tradeIndex in range(tradeCount):
+        buyer, seller, suit, price = app.tradeLog[tradeIndex]
+        if tradeCount == 1:
+            x = (plotLeft + plotRight) / 2
+        else:
+            x = (plotLeft +
+                 tradeIndex * (plotRight - plotLeft) / (tradeCount - 1))
+        y = plotBottom - price * (plotBottom - plotTop) / maxPrice
+        pointsBySuit[suit].append((x, y))
+
+    for suit in SUITS:
+        points = pointsBySuit[suit]
+        for index in range(1, len(points)):
+            oldX, oldY = points[index - 1]
+            newX, newY = points[index]
+            drawLine(oldX, oldY, newX, newY,
+                     fill=SUIT_COLORS[suit], lineWidth=2)
+        for x, y in points:
+            drawLabel(getSuitSymbol(suit), x, y, size=14,
+                      bold=True, fill=SUIT_COLORS[suit])
+
+
+def drawHint(app, left, top):
+    if not app.showHint:
+        return
+    width = 180
+    height = 150
+    barLeft = left + 32
+    barWidth = 100
+    drawRect(left, top, width, height, fill='white',
+             border='gold', borderWidth=2)
+    drawLabel('Goal Suit Hint', left + width / 2, top + 16,
+              size=16, bold=True)
+    for index in range(len(SUITS)):
+        suit = SUITS[index]
+        probability = app.hintProbs[suit]
+        rowY = top + 43 + index * 25
+        drawLabel(getSuitSymbol(suit), left + 16, rowY,
+                  size=16, fill=SUIT_COLORS[suit])
+        drawRect(barLeft, rowY - 7, barWidth, 14,
+                 fill='lightGray', border='gray')
+        if probability > 0:
+            drawRect(barLeft, rowY - 7, barWidth * probability, 14,
+                     fill=SUIT_COLORS[suit])
+        drawLabel(f'{rounded(probability * 100)}%', left + 157, rowY,
+                  size=12, bold=True)
+
 def getResultsTableBounds(app):
     width = 620
-    rowHeight = 48
+    rowHeight = 40
     left = (app.width - width) / 2
-    top = 230
+    top = 180
     return left, top, width, rowHeight
 
 
@@ -725,6 +931,9 @@ def results_redrawAll(app):
     else:
         drawLabel('No round results yet.', app.width / 2, 280,
                   size=22, fill='white')
+    chartWidth = 620
+    drawPriceChart(app, (app.width - chartWidth) / 2, 392,
+                   chartWidth, 200)
 
 
 # TODO: Handle replay or return-to-title clicks.
