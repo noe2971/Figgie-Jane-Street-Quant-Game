@@ -124,3 +124,39 @@ getDifficultyAt(app, x, y)
 title_redrawAll(app) now calls drawDifficultyButtons(app). The chart distinguishes suits with suit-symbol markers, includes axes and a legend, and handles an empty trade log. None of the new functions modify app.
 
 Python syntax validation passed.
+
+###############################################
+Prompt to GPT 5.6 Sol (Medium):
+Using only cmu graphics again Write only drawhelpoverlay(app), a semi-transparent panel listing these controls: click a card to select a suit, type digits for a price, B to bid, A to ask, Buy/Sell buttons trade at the current price, H for hints, ? for help, E to end the round. Don't change app.
+After that, without changing my code, list any MVC problems, overly long functions and style issues.
+
+Response:
+Added drawhelpoverlay(app) directly to main.py. It only reads app.width and app.height; it does not mutate app. Syntax validation passed.
+
+MVC issues
+endRound at line 350 mixes model logic with screen navigation by calling setActiveScreen.
+Bot.countSeenCards and Bot.decideTrade depend on the entire app object and global trade functions. This tightly couples model classes to application/controller state.
+tryTrade at line 504 mixes trading rules with presentation text in app.message.
+game_onMousePress repeats trade validation already handled by buyCard and sellCard. The controller should generally request a trade and interpret its result.
+The drawing functions, including drawhelpoverlay, do not appear to mutate app, which follows MVC correctly.
+Overly long functions
+drawPriceChart: 56 lines
+results_redrawAll: 49 lines
+tryTrade: 30 lines
+drawOrderBook: 30 lines
+goalProbabilities: 29 lines
+game_onKeyPress: 27 lines
+game_onMousePress: 26 lines
+drawOpponents: 26 lines, though most of this is straightforward drawing code
+The strongest candidates for splitting are drawPriceChart, results_redrawAll, and tryTrade.
+
+Style issues
+drawhelpoverlay is inconsistent with names such as drawPriceChart; drawHelpOverlay would match the existing lower-camel-case style. I kept the exact name you requested.
+The code frequently uses == None and != None; standard Python uses is None and is not None.
+Several completed functions still have TODO comments.
+Many drawing positions use unexplained numeric literals.
+Some top-level functions and classes lack the usual two blank lines between them.
+main() runs without an if __name__ == '__main__': guard, although this is common in CMU Graphics coursework.
+drawPriceChart unpacks buyer and seller without using them.
+drawOpponents receives height from getOpponentBounds and immediately replaces it with 88, so the helper and drawing function disagree about panel bounds.
+

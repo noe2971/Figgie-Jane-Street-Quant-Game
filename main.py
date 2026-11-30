@@ -11,7 +11,8 @@ STARTING_COINS = 350
 ANTE = 50
 ROUND_SECONDS = 120
 
-# TODO: Store a player's name, hand, coins, and trading state.
+
+# Stores a player's name, hand and coins.
 class Player:
     def __init__(self, name):
         self.name = name
@@ -32,11 +33,13 @@ class Player:
             counts[card] += 1
         return counts
 
+
 def sameColorSuit(suit):
     # The other suit of the same color (Spades <-> Clubs, Hearts <-> Diamonds)
     for other in SUITS:
         if other != suit and SUIT_COLORS[other] == SUIT_COLORS[suit]:
             return other
+
 
 def goalProbabilities(hand):
     held = dict()
@@ -69,8 +72,7 @@ def goalProbabilities(hand):
     return probs
 
 
-
-# TODO: Store one current bid and one current ask for each suit.
+# Stores the best bid and best ask for each suit as (price, player) or None.
 class OrderBook:
     def __init__(self, suits):
         self.bids = dict()
@@ -79,46 +81,46 @@ class OrderBook:
             self.bids[suit] = None
             self.asks[suit] = None
 
-    # TODO: Record one player's bid for a suit.
+    # Records a bid if it beats the current one and isn't a self-trade.
     def placeBid(self, player, suit, price):
         ask = self.asks[suit]
-        if ask != None and ask[1] == player and price >= ask[0]:
+        if ask is not None and ask[1] == player and price >= ask[0]:
             return False
         bid = self.bids[suit]
-        if bid == None or price > bid[0]:
+        if bid is None or price > bid[0]:
             self.bids[suit] = (price, player)
             return True
         return False
 
-    # TODO: Record one player's ask for a suit.
+    # Records an ask if the player owns the card and it beats the current one.
     def placeAsk(self, player, suit, price):
         if suit not in player.hand:
             return False
         bid = self.bids[suit]
-        if bid != None and bid[1] == player and price <= bid[0]:
+        if bid is not None and bid[1] == player and price <= bid[0]:
             return False
         ask = self.asks[suit]
-        if ask == None or price < ask[0]:
+        if ask is None or price < ask[0]:
             self.asks[suit] = (price, player)
             return True
         return False
 
-    # TODO: Remove the current bid for a suit.
+    # Removes the current bid for a suit.
     def clearBid(self, suit):
         self.bids[suit] = None
 
-    # TODO: Remove the current ask for a suit.
+    # Removes the current ask for a suit.
     def clearAsk(self, suit):
         self.asks[suit] = None
 
-    # TODO: Return whether a bid and ask can produce a trade.
+    # Returns whether the best bid meets the best ask.
     def canTrade(self, suit):
         bid = self.bids[suit]
         ask = self.asks[suit]
-        return bid != None and ask != None and bid[0] >= ask[0]
+        return bid is not None and ask is not None and bid[0] >= ask[0]
 
 
-# TODO: Represent a computer player that evaluates cards and possible trades.
+# A computer player that guesses the goal suit and trades on it.
 class Bot(Player):
     def __init__(self, name, actionDelay=4, confidenceNeeded=0.3, randomness=0.1):
         super().__init__(name)
@@ -130,14 +132,14 @@ class Bot(Player):
         for suit in SUITS:
             self.seenCounts[suit] = 0
 
-    # TODO: Update the bot's count of seen cards by suit.
+    # Counts its own hand plus hints from other players' buys.
     def countSeenCards(self, app):
         self.seenCounts = self.countCardsBySuit()
         for buyer, seller, suit, price in app.tradeLog:
-            if buyer != self:
+            if buyer is not self:
                 self.seenCounts[sameColorSuit(suit)] += 0.5
 
-    # TODO: Guess the goal suit from the bot's available information.
+    # Returns the guessed goal suit and a confidence score.
     def guessGoalSuit(self):
         counts = sorted([(self.seenCounts[suit], suit) for suit in SUITS],
                         reverse=True)
@@ -149,7 +151,7 @@ class Bot(Player):
             confidence = (top - second) / len(self.hand)
         return sameColorSuit(twelveSuit), confidence
 
-    # TODO: Choose whether to bid, ask, trade, or wait.
+    # Counts down, then bids, asks or acts randomly.
     def decideTrade(self, app):
         self.stepsUntilAction -= 1
         if self.stepsUntilAction > 0:
@@ -171,15 +173,16 @@ class Bot(Player):
             if worthless != []:
                 self.trySell(app, random.choice(worthless),
                              random.randint(2, 6))
+
     def tryBuy(self, app, suit, maxPrice):
         ask = app.orderBook.asks[suit]
-        if ask != None and ask[1] != self and ask[0] <= maxPrice:
+        if ask is not None and ask[1] is not self and ask[0] <= maxPrice:
             buyCard(app, self, suit, ask[0])
             return
         bid = app.orderBook.bids[suit]
-        if bid != None and bid[1] == self:
+        if bid is not None and bid[1] is self:
             return
-        price = 5 if bid == None else bid[0] + 1
+        price = 5 if bid is None else bid[0] + 1
         if price <= maxPrice:
             buyCard(app, self, suit, price)
 
@@ -187,13 +190,14 @@ class Bot(Player):
         if suit not in self.hand:
             return
         bid = app.orderBook.bids[suit]
-        if bid != None and bid[1] != self and bid[0] >= minPrice:
+        if bid is not None and bid[1] is not self and bid[0] >= minPrice:
             sellCard(app, self, suit, bid[0])
             return
         ask = app.orderBook.asks[suit]
-        if ask != None and ask[1] == self:
+        if ask is not None and ask[1] is self:
             return
         sellCard(app, self, suit, minPrice)
+
 
 class ProbabilityBot(Bot):
     def guessGoalSuit(self):
@@ -224,12 +228,13 @@ class ProbabilityBot(Bot):
                 return
 
 
-# TODO: Initialize the app's shared MVC model and starting screen.
+# Sets up app-wide settings that last between games, then starts a game.
 def onAppStart(app):
     app.stepsPerSecond = 1
     app.difficulty = 'easy'
     app.showHint = False
     app.hintProbs = dict()
+    app.showHelp = False
     startGame(app)
 
 
@@ -246,7 +251,8 @@ def startGame(app):
     app.showHint = False
     startRound(app)
 
-# TODO: Reset all model values needed for a new round.
+
+# Takes the ante, deals a new deck and resets the round state.
 def startRound(app):
     app.roundNumber += 1
     for player in app.players:
@@ -267,7 +273,8 @@ def startRound(app):
     app.gameOver = False
     updateHint(app)
 
-# TODO: Create and return the complete shuffled deck.
+
+# Creates the shuffled 40-card deck and returns it with the goal suit.
 def makeDeck():
     # One suit has 12 cards, one has 8, the other two have 10.
     # The goal suit is the other suit of the same color as the 12-card suit.
@@ -286,22 +293,22 @@ def makeDeck():
     return deck, sameColorSuit(twelveSuit)
 
 
-# TODO: Deal the deck among the human player and bots.
+# Deals the deck evenly among the players.
 def dealCards(deck, players):
     # Deal one card at a time around the table
     for i in range(len(deck)):
         players[i % len(players)].addCard(deck[i])
 
 
-# TODO: Submit a bid to buy one card of the selected suit.
+# Buys at the current ask if the price meets it, otherwise places a bid.
 def buyCard(app, player, suit, price):
     if player.coins < price:
         return False
     ask = app.orderBook.asks[suit]
-    if ask != None and suit not in ask[1].hand:
+    if ask is not None and suit not in ask[1].hand:
         app.orderBook.clearAsk(suit)
         ask = None
-    if ask != None and price >= ask[0]:
+    if ask is not None and price >= ask[0]:
         askPrice, seller = ask
         if seller == player:
             return False
@@ -310,16 +317,15 @@ def buyCard(app, player, suit, price):
     return app.orderBook.placeBid(player, suit, price)
 
 
-
-# TODO: Submit an ask to sell one card of the selected suit.
+# Sells at the current bid if the price meets it, otherwise places an ask.
 def sellCard(app, player, suit, price):
     if suit not in player.hand:
         return False
     bid = app.orderBook.bids[suit]
-    if bid != None and bid[1].coins < bid[0]:
+    if bid is not None and bid[1].coins < bid[0]:
         app.orderBook.clearBid(suit)
         bid = None
-    if bid != None and price <= bid[0]:
+    if bid is not None and price <= bid[0]:
         bidPrice, buyer = bid
         if buyer == player:
             return False
@@ -327,7 +333,8 @@ def sellCard(app, player, suit, price):
         return True
     return app.orderBook.placeAsk(player, suit, price)
 
-# TODO: Transfer a card and coins between matched players.
+
+# Moves one card and the coins, clears the suit's orders and logs the trade.
 def executeTrade(app, buyer, seller, suit, price):
     seller.removeCard(suit)
     buyer.addCard(suit)
@@ -338,7 +345,7 @@ def executeTrade(app, buyer, seller, suit, price):
     app.tradeLog.append((buyer, seller, suit, price))
 
 
-# TODO: Update the countdown using the elapsed timer interval.
+# Counts the timer down by one second and ends the round at 0.
 def updateRoundTimer(app):
     app.timeLeft -= 1
     if app.timeLeft <= 0:
@@ -346,7 +353,7 @@ def updateRoundTimer(app):
         endRound(app)
 
 
-# TODO: End the round when the timer reaches zero.
+# Pays out, checks for game over and shows the results screen.
 def endRound(app):
     payOutRound(app)
     for player in app.players:
@@ -357,7 +364,7 @@ def endRound(app):
     setActiveScreen('results')
 
 
-# TODO: Calculate and award the goal-suit payout to players.
+# Pays $10 per goal-suit card and splits the rest of the pot among the leaders.
 def payOutRound(app):
     app.roundResults = []
     goalCounts = dict()
@@ -451,10 +458,10 @@ def title_redrawAll(app):
               size=28, bold=True, fill='black')
 
 
-# TODO: Handle clicks on the title screen.
+# Picks a difficulty or starts the game from the title screen.
 def title_onMousePress(app, mouseX, mouseY):
     difficulty = getDifficultyAt(app, mouseX, mouseY)
-    if difficulty != None:
+    if difficulty is not None:
         app.difficulty = difficulty
     elif isStartButton(app, mouseX, mouseY):
         startGame(app)
@@ -469,6 +476,7 @@ def title_onKeyPress(app, key):
     elif key == 'enter':
         startGame(app)
         setActiveScreen('game')
+
 
 def game_redrawAll(app):
     drawRect(0, 0, app.width, app.height, fill='darkGreen')
@@ -485,11 +493,14 @@ def game_redrawAll(app):
     drawPriceEntry(app)
     drawMessage(app)
     drawHint(app, 5, 440)
-    
+    if app.showHelp:
+        drawHelpOverlay(app)
 
 
-# TODO: Advance the timer and let bots consider trades.
+# Advances the timer, lets each bot act, then refreshes the hint.
 def game_onStep(app):
+    if app.showHelp: 
+        return
     updateRoundTimer(app)
     if app.timeLeft <= 0:
         return
@@ -497,9 +508,31 @@ def game_onStep(app):
         bot.decideTrade(app)
     updateHint(app)
 
+
 def updateHint(app):
     if app.showHint:
         app.hintProbs = goalProbabilities(app.players[0].hand)
+
+
+def setTradeMessage(app, action, suit, price, success, tradesBefore):
+    player = app.players[0]
+    if not success:
+        if action == 'buy':
+            own = app.orderBook.asks[suit]
+        else:
+            own = app.orderBook.bids[suit]
+        if own is not None and own[1] == player:
+            app.message = 'Order not placed: it would trade with your own order'
+        else:
+            app.message = 'Order not placed: a better order already exists'
+    elif len(app.tradeLog) > tradesBefore:
+        tradePrice = app.tradeLog[-1][3]
+        verb = 'Bought' if action == 'buy' else 'Sold'
+        app.message = f'{verb} {suit} for {tradePrice}'
+    else:
+        kind = 'Bid' if action == 'buy' else 'Ask'
+        app.message = f'{kind} placed: {suit} at {price}'
+
 
 def tryTrade(app, action, suit, price):
     player = app.players[0]
@@ -514,37 +547,23 @@ def tryTrade(app, action, suit, price):
         success = buyCard(app, player, suit, price)
     else:
         success = sellCard(app, player, suit, price)
-    if not success:
-        if action == 'buy':
-            own = app.orderBook.asks[suit]
-        else:
-            own = app.orderBook.bids[suit]
-        if own != None and own[1] == player:
-            app.message = 'Order not placed: it would trade with your own order'
-        else:
-            app.message = 'Order not placed: a better order already exists'
-    elif len(app.tradeLog) > tradesBefore:
-        tradePrice = app.tradeLog[-1][3]
-        verb = 'Bought' if action == 'buy' else 'Sold'
-        app.message = f'{verb} {suit} for {tradePrice}'
-    else:
-        kind = 'Bid' if action == 'buy' else 'Ask'
-        app.message = f'{kind} placed: {suit} at {price}'
+    setTradeMessage(app, action, suit, price, success, tradesBefore)
     updateHint(app)
+
 
 def game_onMousePress(app, mouseX, mouseY):
     suit = getCardAt(app, mouseX, mouseY)
-    if suit != None:
+    if suit is not None:
         app.selectedSuit = suit
         app.message = f'Selected {suit}'
         return
     button = getButtonAt(app, mouseX, mouseY)
-    if button == None:
+    if button is None:
         return
     action, suit = button
     if action == 'buy':
         ask = app.orderBook.asks[suit]
-        if ask == None:
+        if ask is None:
             app.message = 'No one is selling'
         elif ask[1] == app.players[0]:
             app.message = "That's your own ask"
@@ -552,14 +571,15 @@ def game_onMousePress(app, mouseX, mouseY):
             tryTrade(app, 'buy', suit, ask[0])
     else:
         bid = app.orderBook.bids[suit]
-        if bid == None:
+        if bid is None:
             app.message = 'No one is buying'
         elif bid[1] == app.players[0]:
             app.message = "That's your own bid"
         else:
             tryTrade(app, 'sell', suit, bid[0])
 
-# TODO: Handle keyboard input for prices or game controls.
+
+# Handles price typing, bid/ask keys, hints, help and the end-round shortcut.
 def game_onKeyPress(app, key):
     if key.isdigit():
         if len(app.priceText) < 3:
@@ -567,7 +587,7 @@ def game_onKeyPress(app, key):
     elif key == 'backspace':
         app.priceText = app.priceText[:-1]
     elif key == 'b' or key == 'a':
-        if app.selectedSuit == None:
+        if app.selectedSuit is None:
             app.message = 'Click a card to pick a suit first'
         elif app.priceText == '':
             app.message = 'Type a price first'
@@ -585,6 +605,8 @@ def game_onKeyPress(app, key):
         else:
             app.showHint = not app.showHint
             updateHint(app)
+    elif key == '?':
+        app.showHelp = not app.showHelp
     elif key == 'e':
         endRound(app)
 
@@ -645,12 +667,13 @@ def getCardAt(app, x, y):
 
 
 def getOpponentBounds(app, index, count):
+    # Modified by me: height is 88 here instead of being overwritten in drawOpponents
     gap = 15
     leftMargin = 40
     totalWidth = app.width - 2 * leftMargin
     boxWidth = (totalWidth - gap * (count - 1)) / count
     left = leftMargin + index * (boxWidth + gap)
-    return left, 60, boxWidth, 68
+    return left, 60, boxWidth, 88
 
 
 def drawOpponents(app):
@@ -660,7 +683,6 @@ def drawOpponents(app):
         opponent = opponents[index]
         left, top, width, height = getOpponentBounds(
             app, index, len(opponents))
-        height = 88
         statusColor = ('green' if opponent.stepsUntilAction <= 1
                        else 'lightGray')
         speedLabel = speedLabels.get(opponent.actionDelay, 'Normal')
@@ -877,7 +899,34 @@ def drawHint(app, left, top):
         drawLabel(f'{rounded(probability * 100)}%', left + 157, rowY,
                   size=12, bold=True)
 
+
+def drawHelpOverlay(app):
+    panelWidth = 650
+    panelHeight = 390
+    left = (app.width - panelWidth) / 2
+    top = (app.height - panelHeight) / 2
+    controls = [
+        'Click a card to select a suit',
+        'Type digits for a price',
+        'B to bid',
+        'A to ask',
+        'Buy/Sell buttons trade at the current price',
+        'H for hints (Easy only)',
+        '? for help',
+        'E to end the round'
+    ]
+
+    drawRect(left, top, panelWidth, panelHeight, fill='black',
+             opacity=85, border='gold', borderWidth=3)
+    drawLabel('Controls', app.width / 2, top + 38,
+              size=30, bold=True, fill='gold')
+    for index in range(len(controls)):
+        drawLabel(controls[index], app.width / 2,
+                  top + 85 + index * 36, size=19, fill='white')
+
+
 def getResultsTableBounds(app):
+    # Modified by me: rowHeight 48 -> 40 and top 230 -> 180 to make room for the price chart
     width = 620
     rowHeight = 40
     left = (app.width - width) / 2
@@ -936,7 +985,7 @@ def results_redrawAll(app):
                    chartWidth, 200)
 
 
-# TODO: Handle replay or return-to-title clicks.
+# Returns to the title on game over, otherwise starts the next round.
 def results_onMousePress(app, mouseX, mouseY):
     if app.gameOver:
         setActiveScreen('title')
@@ -944,7 +993,10 @@ def results_onMousePress(app, mouseX, mouseY):
         startRound(app)
         setActiveScreen('game')
 
-# TODO: Start the CMU Graphics app with the title screen active.
+
+# Starts the app on the title screen.
 def main():
     runAppWithScreens(initialScreen='title', width=900, height=650)
+
+
 main()
