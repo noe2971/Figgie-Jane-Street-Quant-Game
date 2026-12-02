@@ -1,7 +1,21 @@
 Place your citations here
 
 ###############################################
-Source: YouTube
-Description: I used a video of a panda sliding down a snow-covered hill.
+Source: Kiro
+Description: Generated the starting code skeleton, the drawing and layout functions, the color palette, the tutorial screen and the results screen. These sections are marked with citation comments in main.py. All prompts and responses are in the ai prompts folder also.
 ###############################################
-
+Source: Claude
+Description: Helped me plan the project, and also helped me plan how to write certain functions I wasn't really sure how to get started with.
+###############################################
+Source: CS Academy
+Description: Reviewed CMU Graphics concepts such as drawing shapes and labels, screens, and MVC.
+###############################################
+Source: YouTube
+Description: Watched videos explaining how the trading game Figgie is played and how bids and asks work in a market, also tried to understand the optimal strategy
+###############################################
+Source: Figgie rules (figgie.com, by Jane Street)
+Description: My game is based on Figgie. I used this website to try playing this game and understanding its rules.
+###############################################
+Source: Python documentation
+Description: Checked how to do combinations (math.comb) for the goal suit probability calculations
+###############################################

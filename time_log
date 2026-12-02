@@ -1,5 +1,5 @@
 ###############################################
-Total Time: 75 minutes
+Total Time: 875 minutes (14.5 hours)
 ###############################################
 
 ###############################################
@@ -40,10 +40,14 @@ Duration; 125 minutes
 Description: Used AI prompt 5 to generate price chart, hint panel and Easy/Hard buttons, wrote probabality calculating functions to predict goal suit, added difficulty selection - adding aspect to game where Hard swaps Counter for Statistician, made sure hint updates after each trade.
 ###############################################
 Date: 30-Nov
-Start Time: 12:00
-End Time: 12:55
+Start Time: 12:00pm
+End Time: 12:55pm
 Duration; 55 minutes
 Description: Used AI prompt 6 for code review, fixed review issues  - is None, extra todos, panel height, stale hints, spacing - then made final edits to the help screen and overall code fixing overall style
-
-
+###############################################
+Date: 1-Dec
+Start Time: 7:25pm
+End Time: 9:00pm
+Duration; 95 minutes
+Description: Ran AI prompt 7, Made the changes my TA recommended I make in TA meeting 2, added final AI comments and cleaned up code, improved the UI and added help screen, filled out the readme and citations file also.
 

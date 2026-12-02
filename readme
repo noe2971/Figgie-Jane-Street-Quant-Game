@@ -4,11 +4,47 @@ Place your readme file here
 Features List
 ###############################################
 
-Place your features list here.
+This is a card trading game based on Jane Street's Figgie. You play against three
+computer players. Your goal is to collect as many cards of the hidden
+goal suit as you can.
+
+1. Hidden goal suit: the deck has 40 cards. One suit has 12 cards, one
+   has 8, and two have 10. The goal suit is the other suit of the same
+   color as the 12 card suit.
+
+2. Trading: each suit shows the highest price someone will pay (bid) and
+   the lowest price someone will sell for (ask). Click a card, type a
+   price, then press B to buy or A to sell.
+
+3. Bots: there are three computer players, each with a different style.
+   Gambler is fast and random, Counter guesses the goal suit from its
+   cards, and Cautious is slow and careful.
+
+4. Hard mode: a smarter bot called the Statistician replaces Counter. It
+   calculates the exact chance of each suit being the goal and pays more
+   when it is more sure. 
+
+5. Hints (Easy only): press H to see the chance of each suit being the
+   goal, based on your cards.
+
+6. Scoring: everyone pays 50 coins into the pot each round. Each round
+   lasts 120 seconds. At the end, every goal card pays 10 coins, and
+   whoever has the most goal cards wins the rest of the pot. The game
+   ends when someone runs out of coins.
+
+7. Extra screens: a results screen with a chart of all trade prices, a
+   How to Play screen, and a help panel (press ?) that pauses the game.
 
 ###############################################
 Grading Shortcuts
 ###############################################
 
-Place your grading shortcuts here.
+Title screen:  E = Easy, H = Hard, Enter = start game, I = How to Play
 
+In game:       E = end the round now (shows results screen and price chart)
+               H = show/hide hints (Easy only)
+               ? = show/hide help (pauses the game)
+
+Hints: start on Easy and press H.
+Hard mode bot: press H on the title screen, then Enter.
+Price chart: wait about 30 seconds, then press E so graph is shown
