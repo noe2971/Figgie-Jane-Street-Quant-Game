@@ -721,8 +721,7 @@ def game_onKeyPress(app, key):
         endRound(app)
 
 
-# Written by AI (Kiro), not by me: the game screen drawing and layout
-# functions, from here through drawHelpOverlay.
+# Written by AI (Kiro), not by me: the game screen drawing and layout functions, from here through drawHelpOverlay.
 def getSuitSymbol(suit):
     symbols = {'Spades': '♠', 'Clubs': '♣',
                'Hearts': '♥', 'Diamonds': '♦'}
@@ -943,7 +942,7 @@ def drawMessage(app):
     drawLabel(message, left + width / 2, top + height / 2,
               size=15, fill=UI_TEXT)
 
-
+# Exempt Code - Just the function drawPriceChart
 def drawPriceChart(app, left, top, width, height):
     drawRect(left + 4, top + 5, width, height, fill='black',
              opacity=22)
