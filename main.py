@@ -11,7 +11,7 @@ STARTING_COINS = 350
 ANTE = 50
 ROUND_SECONDS = 120
 
-# Written by AI (Kiro), not by me: the UI color constants below.
+# Written by AI: the UI color constants below.
 UI_BACKGROUND = rgb(16, 31, 38)
 UI_PANEL = rgb(28, 49, 57)
 UI_PANEL_LIGHT = rgb(242, 246, 245)
@@ -246,11 +246,11 @@ def startGame(app):
     if app.difficulty == 'hard':
         thirdBot = ProbabilityBot('Statistician', 3, 0.0, 0.05)
     else:
-        thirdBot = Bot('Counter', 4, 0.05, 0.1)
+        thirdBot = Bot('Counter', 4, 0.05, 0.3)
     app.players = [Player('You'),
-                   Bot('Gambler', 2, 0.0, 0.8),
+                   Bot('Gambler', 2, 0.0, 0.6),
                    thirdBot,
-                   Bot('Cautious', 7, 0.1, 0.0)]
+                   Bot('Cautious', 7, 0.1, 0.2)]
     app.roundNumber = 0
     app.showHint = False
     startRound(app)
@@ -390,8 +390,7 @@ def payOutRound(app):
     app.roundResults = [tuple(row) for row in app.roundResults]
 
 
-# Written by AI (Kiro), not by me: the title and tutorial screens, from here
-# through tutorial_onKeyPress.
+# Written by AI: the title and tutorial screens, from here through tutorial_onKeyPress.
 def getStartButtonBounds(app):
     return app.width / 2 - 215, app.height - 120, 200, 60
 
@@ -721,7 +720,7 @@ def game_onKeyPress(app, key):
         endRound(app)
 
 
-# Written by AI (Kiro), not by me: the game screen drawing and layout functions, from here through drawHelpOverlay.
+# Written by AI: the game screen drawing and layout functions, from here through drawHelpOverlay.
 def getSuitSymbol(suit):
     symbols = {'Spades': '♠', 'Clubs': '♣',
                'Hearts': '♥', 'Diamonds': '♦'}
@@ -1062,8 +1061,7 @@ def drawHelpOverlay(app):
                   rowY, size=17, fill=UI_TEXT)
 
 
-# Written by AI (Kiro), not by me: the next 2 functions (results screen
-# layout and drawing).
+# Written by AI: the next 2 functions (results screen layout and drawing).
 def getResultsTableBounds(app):
     width = 620
     rowHeight = 40
