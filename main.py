@@ -77,7 +77,7 @@ def goalProbabilities(hand):
             total += weight
     probs = dict()
     for suit in SUITS:
-        probs[suit] = goalWeights[suit] / total if total > 0 else 0.25
+        probs[suit] = goalWeights[suit] / total
     return probs
 
 
