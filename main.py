@@ -558,7 +558,7 @@ def tutorial_redrawAll(app):
     drawTutorialPanel(40, 320, 395, 210, '3  SCORE THE ROUND', [
         'The market stays open for 120 seconds.',
         'Each goal-suit card pays 10 coins from the pot.',
-        'The player(s) with the most goal cards split the rest.',
+        'The players with the most goal cards split the rest.',
         'Rounds continue while every player can afford the ante.',
         'Build coins across rounds to outlast the bots.'
     ])
